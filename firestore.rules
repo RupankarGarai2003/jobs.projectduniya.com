@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == "admin";
+    }
+
+    match /jobs/{jobId} {
+      // Public visitors can read published listings only. Admins can manage every status.
+      allow read: if isAdmin() || resource.data.status == "published";
+      allow create: if isAdmin()
+        && request.resource.data.status in ["draft", "published", "closed"];
+      allow update: if isAdmin()
+        && request.resource.data.status in ["draft", "published", "closed"];
+      allow delete: if isAdmin();
+    }
+
+    // Admin membership is provisioned manually in Firebase Console.
+    // No client-side account can grant itself admin privileges.
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}
