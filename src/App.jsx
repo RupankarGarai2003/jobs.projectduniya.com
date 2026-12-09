@@ -10,7 +10,7 @@ import {
   Building2, Check, ChevronDown, Clock3, ExternalLink, Filter, GraduationCap,
   Heart, LogOut, MapPin, Menu, Moon, Plus, Search, Share2, ShieldCheck,
   SlidersHorizontal, Sparkles, Sun, Trash2, X, Edit3, Eye, EyeOff, Star,
-  CalendarDays, Globe2, LayoutDashboard, ListFilter, CircleCheck, CircleX
+  CalendarDays, Globe2, LayoutDashboard, ListFilter, CircleCheck, CircleX, ArrowUpRight, Send
 } from "lucide-react";
 import { auth, db } from "./firebase";
 
@@ -18,7 +18,8 @@ const SITE = "https://jobs.projectduniya.com";
 const PROMOS = [
   { name: "ProjectDuniya", url: "https://projectduniya.com", eyebrow: "PROJECTS & CAREER RESOURCES", copy: "Build your next big idea with practical project resources.", action: "Explore website", icon: "PD" },
   { name: "ProjectDuniya Blogs", url: "https://blogs.projectduniya.com", eyebrow: "INSIGHTS & GUIDES", copy: "Read useful guides, career tips and learning resources.", action: "Read the blog", icon: "B" },
-  { name: "ToolsCenterHub", url: "https://tools.projectduniya.com", eyebrow: "FREE ONLINE TOOLS", copy: "Get everyday work done faster with useful online tools.", action: "Explore tools", icon: "T" }
+  { name: "ToolsCenterHub", url: "https://tools.projectduniya.com", eyebrow: "FREE ONLINE TOOLS", copy: "Get everyday work done faster with useful online tools.", action: "Explore tools", icon: "T" },
+  { name: "ProjectDuniya Store", url: "https://stores.projectduniya.com", eyebrow: "PROJECTS & DIGITAL RESOURCES", copy: "Discover useful project resources and digital products.", action: "Visit store", icon: "S" }
 ];
 const CATEGORIES = ["All categories","Software","Software & IT","Engineering","Internship","Data & Analytics","Marketing","Sales","Finance","Design","Customer Support","Other"];
 const TYPES = ["All job types","Full-time","Part-time","Internship","Contract","Remote","Freelance"];
@@ -29,7 +30,7 @@ const dateLabel = value => value?.toDate ? value.toDate().toLocaleDateString("en
 const dateValue = value => value?.toDate ? value.toDate().getTime() : 0;
 const safeText = value => String(value || "").trim();
 const slugify = value => safeText(value).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-const getShareUrl = job => `${SITE}/job/${job.id}`;
+const getShareUrl = job => `${SITE}/jobs/${slugify(job.title)}/${job.id}`;
 const parseDeadline = value => {
   const text = safeText(value);
   if (!text) return null;
@@ -45,22 +46,64 @@ const isOpen = job => {
   return !d || d >= new Date();
 };
 
-function useSeo(title, description, canonical, structuredData) {
-  useEffect(() => {
-    document.title = title;
-    let desc = document.querySelector('meta[name="description"]');
-    if (!desc) { desc=document.createElement("meta"); desc.name="description"; document.head.appendChild(desc); }
-    desc.content = description;
-    let canonicalTag=document.querySelector('link[rel="canonical"]');
-    if (!canonicalTag) { canonicalTag=document.createElement("link"); canonicalTag.rel="canonical"; document.head.appendChild(canonicalTag); }
-    canonicalTag.href=canonical;
-    let ld=document.getElementById("page-jsonld");
-    if (!ld) { ld=document.createElement("script"); ld.id="page-jsonld"; ld.type="application/ld+json"; document.head.appendChild(ld); }
-    ld.textContent=JSON.stringify(structuredData || {"@context":"https://schema.org","@type":"WebSite","name":"ProjectDuniya Jobs","url":SITE});
-    return () => { document.title="ProjectDuniya Jobs | Find Jobs & Internships"; };
-  },[title,description,canonical,structuredData]);
+function upsertMeta(attribute, key, content) {
+  let node = document.head.querySelector(`meta[${attribute}="${key}"]`);
+  if (!node) {
+    node = document.createElement("meta");
+    node.setAttribute(attribute, key);
+    document.head.appendChild(node);
+  }
+  node.setAttribute("content", String(content || ""));
 }
-
+function useSeo(title, description, canonical, structuredData, socialImage = "") {
+  useEffect(() => {
+    const cleanTitle = safeText(title) || "ProjectDuniya Jobs | Find Jobs & Internships";
+    const cleanDescription = safeText(description).slice(0, 300);
+    const canonicalUrl = canonical || `${SITE}${window.location.pathname}`;
+    document.title = cleanTitle;
+    upsertMeta("name", "description", cleanDescription);
+    upsertMeta("property", "og:type", "website");
+    upsertMeta("property", "og:site_name", "ProjectDuniya Jobs");
+    upsertMeta("property", "og:title", cleanTitle);
+    upsertMeta("property", "og:description", cleanDescription);
+    upsertMeta("property", "og:url", canonicalUrl);
+    upsertMeta("name", "twitter:card", socialImage ? "summary_large_image" : "summary");
+    upsertMeta("name", "twitter:title", cleanTitle);
+    upsertMeta("name", "twitter:description", cleanDescription);
+    if (socialImage) {
+      upsertMeta("property", "og:image", socialImage);
+      upsertMeta("name", "twitter:image", socialImage);
+    }
+    let canonicalTag = document.head.querySelector('link[rel="canonical"]');
+    if (!canonicalTag) {
+      canonicalTag = document.createElement("link");
+      canonicalTag.rel = "canonical";
+      document.head.appendChild(canonicalTag);
+    }
+    canonicalTag.href = canonicalUrl;
+    let ld = document.getElementById("page-jsonld");
+    if (!ld) {
+      ld = document.createElement("script");
+      ld.id = "page-jsonld";
+      ld.type = "application/ld+json";
+      document.head.appendChild(ld);
+    }
+    ld.textContent = JSON.stringify(structuredData || {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "ProjectDuniya Jobs",
+      url: SITE,
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${SITE}/?q={search_term_string}`,
+        "query-input": "required name=search_term_string"
+      }
+    });
+    return () => {
+      document.title = "ProjectDuniya Jobs | Find Jobs & Internships";
+    };
+  }, [title, description, canonical, structuredData, socialImage]);
+}
 function useTheme() {
   const [dark,setDark]=useState(()=>localStorage.getItem("pd-jobs-theme")==="dark");
   useEffect(()=>{document.documentElement.dataset.theme=dark?"dark":"light";localStorage.setItem("pd-jobs-theme",dark?"dark":"light");},[dark]);
@@ -71,20 +114,52 @@ function PromoStrip() {
 }
 function Header({dark,toggleTheme}) {
   const [menu,setMenu]=useState(false);
-  return <header className="site-header"><div className="header-inner"><Link to="/" className="brand"><span className="brand-logo">PD</span><span>ProjectDuniya<small>JOBS & CAREERS</small></span></Link><button className="mobile-menu" onClick={()=>setMenu(v=>!v)} aria-label="Toggle menu">{menu?<X/>:<Menu/>}</button><nav className={menu?"main-nav open":"main-nav"}><a href="/#openings" onClick={()=>setMenu(false)}>Find jobs</a><Link to="/saved" onClick={()=>setMenu(false)}>Saved jobs</Link><a href="/#career-network" onClick={()=>setMenu(false)}>Career network</a><button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle dark mode">{dark?<Sun size={17}/>:<Moon size={17}/>}<span>{dark?"Light":"Dark"} mode</span></button></nav></div></header>;
+  return <header className="site-header"><div className="header-inner"><Link to="/" className="brand"><span className="brand-logo">PD</span><span>ProjectDuniya<small>JOBS & CAREERS</small></span></Link><button className="mobile-menu" onClick={()=>setMenu(v=>!v)} aria-label="Toggle menu">{menu?<X/>:<Menu/>}</button><nav className={menu?"main-nav open":"main-nav"}><Link to="/jobs" onClick={()=>setMenu(false)}>Find jobs</Link><Link to="/saved" onClick={()=>setMenu(false)}>Saved jobs</Link><Link to="/career-resources" onClick={()=>setMenu(false)}>Career resources</Link><button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle dark mode">{dark?<Sun size={17}/>:<Moon size={17}/>}<span>{dark?"Light":"Dark"} mode</span></button></nav></div></header>;
 }
 function Footer() {
-  return <footer className="site-footer"><div className="footer-main"><div className="footer-brand"><Link to="/" className="brand"><span className="brand-logo">PD</span><span>ProjectDuniya<small>JOBS & CAREERS</small></span></Link><p>Discover opportunities. Build skills. Move your career forward.</p></div><div className="footer-links"><b>Explore</b><Link to="/">Find jobs</Link><Link to="/saved">Saved jobs</Link><a href="/#career-network">Career network</a></div><div className="footer-links"><b>ProjectDuniya ecosystem</b>{PROMOS.map(p=><a href={p.url} target="_blank" rel="noreferrer" key={p.url}>{p.name} <ExternalLink size={12}/></a>)}</div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} ProjectDuniya. All rights reserved.</span><span>Made for the next step in your career.</span></div></footer>;
+  return <footer className="site-footer"><div className="footer-main"><div className="footer-brand"><Link to="/" className="brand"><span className="brand-logo">PD</span><span>ProjectDuniya<small>JOBS & CAREERS</small></span></Link><p>Discover opportunities. Build skills. Move your career forward.</p></div><div className="footer-links"><b>Explore</b><Link to="/">Find jobs</Link><Link to="/saved">Saved jobs</Link><Link to="/career-resources">Career resources</Link></div><div className="footer-links"><b>ProjectDuniya ecosystem</b>{PROMOS.map(p=><a href={p.url} target="_blank" rel="noreferrer" key={p.url}>{p.name} <ExternalLink size={12}/></a>)}</div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} ProjectDuniya. All rights reserved.</span><span>Made for the next step in your career.</span></div></footer>;
 }
 function Shell({children,dark,toggleTheme}) {
   return <><Header dark={dark} toggleTheme={toggleTheme}/>{children}<div className="ecosystem-wrap"><PromoStrip/></div><Footer/></>;
 }
 function JobCard({job,saved,onSave}) {
   const share=async e=>{e.preventDefault();e.stopPropagation();const url=getShareUrl(job);if(navigator.share){try{await navigator.share({title:job.title,text:`${job.title} at ${job.company}`,url});}catch{}}else{await navigator.clipboard?.writeText(url);alert("Job link copied.");}};
-  return <article className={`job-card ${job.featured?"is-featured":""}`}><div className="job-card-top"><div className="company-avatar">{job.logoUrl?<img src={job.logoUrl} alt={`${job.company} logo`} onError={e=>e.currentTarget.style.display="none"}/>:safeText(job.company).slice(0,1).toUpperCase()||"J"}</div><div className="card-badges">{job.featured&&<span className="featured-badge"><Star size={11} fill="currentColor"/> Featured</span>}<span className="category-badge">{job.category||"Other"}</span></div></div><Link to={`/job/${job.id}`} className="job-card-title"><h3>{job.title}</h3></Link><div className="job-company">{job.company}</div><div className="job-card-meta"><span><MapPin size={14}/>{job.location||"Location not specified"}</span><span><Clock3 size={14}/>{job.type||"Full-time"}</span></div><p className="job-summary">{safeText(job.description).slice(0,118)}{(job.description||"").length>118?"…":""}</p><div className="job-card-foot"><span className="salary">{job.salary||"Salary not disclosed"}</span><span className="posted-date">{dateLabel(job.createdAt)}</span></div><div className="job-card-actions"><Link to={`/job/${job.id}`} className="text-action">View details <ArrowRight size={14}/></Link><div><button className={`icon-action ${saved?"saved":""}`} title={saved?"Remove saved job":"Save job"} onClick={()=>onSave(job.id)}>{saved?<BookmarkCheck size={17}/>:<Bookmark size={17}/>}</button><button className="icon-action" title="Share on WhatsApp" onClick={share}><Share2 size={17}/></button></div></div></article>;
+  return <article className={`job-card-grid ${job.featured?"is-featured":""}`}>
+    <div className="job-card-grid-top">
+      <div className="job-card-grid-logo">{job.logoUrl?<img src={job.logoUrl} alt={`${job.company} logo`} onError={e=>e.currentTarget.style.display="none"}/>:safeText(job.company).slice(0,1).toUpperCase()||"J"}</div>
+      <div className="job-card-grid-actions">
+        <button className={saved?"is-saved":""} title={saved?"Remove saved job":"Save job"} onClick={()=>onSave(job.id)}>{saved?<BookmarkCheck size={16}/>:<Bookmark size={16}/>}</button>
+        <button title="Share job" onClick={share}><Share2 size={16}/></button>
+      </div>
+    </div>
+    <div className="job-card-grid-tags">
+      {job.featured&&<span className="job-card-grid-featured"><Star size={10} fill="currentColor"/> Featured</span>}
+      <span>{job.category||"Other"}</span>
+      {job.remote&&<span>Remote-friendly</span>}
+    </div>
+    <Link to={`/jobs/${slugify(job.title)}/${job.id}`} className="job-card-grid-title"><h3>{job.title}</h3></Link>
+    <div className="job-card-grid-company">{job.company}</div>
+    <div className="job-card-grid-meta">
+      <span><MapPin size={14}/>{job.location||"Location not specified"}</span>
+      <span><Clock3 size={14}/>{job.type||"Full-time"}</span>
+      {job.experience&&<span><BriefcaseBusiness size={14}/>{job.experience}</span>}
+    </div>
+    <p className="job-card-grid-description">{safeText(job.description).slice(0,190)}{(job.description||"").length>190?"…":""}</p>
+    <div className="job-card-grid-footer">
+      <div><small>PAY / STIPEND</small><b>{job.salary||"Not disclosed"}</b></div>
+      <span className="job-card-grid-date">{dateLabel(job.createdAt)}</span>
+      <Link to={`/jobs/${slugify(job.title)}/${job.id}`} className="job-card-grid-link">View details <ArrowUpRight size={15}/></Link>
+    </div>
+  </article>;
 }
 function PromoHero({jobsCount}) {
-  return <section className="hero"><div className="hero-orb orb-one"/><div className="hero-orb orb-two"/><div className="hero-inner"><div className="hero-content"><div className="eyebrow"><span/> CAREER OPPORTUNITIES, CURATED FOR YOU</div><h1>Find work that<br/><em>moves you forward.</em></h1><p>Explore verified job opportunities, internships and fresher openings. Your next career chapter starts here.</p><a href="#openings" className="hero-cta">Explore opportunities <ArrowRight size={17}/></a><div className="hero-social-proof"><span className="proof-dot"><Check size={12}/></span> New opportunities added regularly</div></div><div className="hero-visual"><div className="visual-ring ring-a"/><div className="visual-ring ring-b"/><div className="visual-main-card"><div className="visual-top"><span className="visual-icon"><BriefcaseBusiness size={21}/></span><span className="live-label"><i/> CAREER BOARD</span></div><div className="visual-title">Your next opportunity is closer than you think.</div><div className="visual-bars"><i/><i/><i/></div><div className="visual-chips"><span>Jobs</span><span>Internships</span><span>Freshers</span></div><div className="visual-card-bottom"><span className="visual-check"><Check size={14}/></span><span>Explore. Apply. Grow.</span></div></div><div className="float-tag float-top"><Sparkles size={15}/> Discover what's next</div><div className="float-tag float-bottom"><GraduationCap size={16}/> Made for every career stage</div></div></div><div className="hero-stats"><div><b>{jobsCount}</b><span>Live opportunities</span></div><div><b>Fresh listings</b><span>Updated by our team</span></div><div><b>One destination</b><span>For your next move</span></div></div></section>;
+  const destinations=[
+    {name:"ProjectDuniya",tag:"PROJECTS & CAREER SUPPORT",copy:"Practical projects and student resources.",url:"https://projectduniya.com",mark:"PD",tone:""},
+    {name:"ProjectDuniya Blogs",tag:"ARTICLES & LEARNING",copy:"Career guides, tutorials and useful insights.",url:"https://blogs.projectduniya.com",mark:"B",tone:"blog"},
+    {name:"ToolsCenterHub",tag:"FREE ONLINE TOOLS",copy:"Useful tools for everyday digital tasks.",url:"https://tools.projectduniya.com",mark:"T",tone:"tools"},
+    {name:"ProjectDuniya Store",tag:"PROJECTS & DIGITAL RESOURCES",copy:"Explore digital products and project resources.",url:"https://stores.projectduniya.com",mark:"S",tone:"store"}
+  ];
+  return <section className="fresh-hero"><div className="fresh-hero-grid"><div className="fresh-hero-copy"><div className="fresh-eyebrow"><span/> PROJECTDUNIYA JOBS <i>•</i> FIND YOUR NEXT STEP</div><h1>Good work.<br/><em>Better futures.</em></h1><p>Discover genuine job openings, internships and fresher opportunities from across India. Find a role that matches your skills and where you want to go.</p><div className="fresh-hero-actions"><Link to="/jobs" className="fresh-primary">Explore opportunities <ArrowRight size={17}/></Link><Link to="/career-resources" className="fresh-text-link">Career resources <ArrowUpRight size={16}/></Link></div><div className="fresh-trust"><span><Check size={14}/></span> Clear job details. Direct employer applications. No confusing steps.</div></div><div className="fresh-hero-visual fresh-promo-visual"><div className="fresh-visual-top"><span>EXPLORE PROJECTDUNIYA</span><span className="fresh-live"><i/> OUR ECOSYSTEM</span></div><div className="fresh-promo-intro"><b>More ways to learn,<br/>build and move forward.</b><span>Explore our connected platforms.</span></div><div className="fresh-promo-links">{destinations.map((d)=><a key={d.url} className={`fresh-promo-link ${d.tone}`} href={d.url} target="_blank" rel="noopener noreferrer"><span className="fresh-promo-mark">{d.mark}</span><span className="fresh-promo-text"><b>{d.name}</b><small>{d.tag}</small><em>{d.copy}</em></span><span className="fresh-promo-arrow"><ArrowUpRight size={17}/></span></a>)}</div><div className="fresh-visual-foot"><span><b>{jobsCount.toLocaleString("en-IN")}</b> published opportunities</span><Link to="/jobs">Browse jobs <ArrowRight size={14}/></Link></div></div></div></section>;
 }
 function Home({jobs,savedIds,onSave,dark,toggleTheme}) {
   const [search,setSearch]=useState("");const [category,setCategory]=useState("All categories");const [type,setType]=useState("All job types");const [location,setLocation]=useState("");const [experience,setExperience]=useState("");const [sort,setSort]=useState("newest");const [page,setPage]=useState(1);const [featuredOnly,setFeaturedOnly]=useState(false);
@@ -96,20 +171,79 @@ function Home({jobs,savedIds,onSave,dark,toggleTheme}) {
   useEffect(()=>setPage(1),[search,category,type,location,experience,sort,featuredOnly]);
   const pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE));const shown=filtered.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
   useSeo("ProjectDuniya Jobs | Find Jobs, Internships & Fresher Openings","Search jobs, internships and fresher opportunities on ProjectDuniya Jobs. Filter by category, job type and location.",SITE,{"@context":"https://schema.org","@type":"WebSite","name":"ProjectDuniya Jobs","url":SITE,"potentialAction":{"@type":"SearchAction","target":`${SITE}/?q={search_term_string}`,"query-input":"required name=search_term_string"}});
-  return <Shell dark={dark} toggleTheme={toggleTheme}><PromoHero jobsCount={jobs.length}/><main><section className="listing-section" id="openings"><div className="section-head"><div><div className="eyebrow blue-eyebrow">FIND YOUR NEXT OPPORTUNITY</div><h2>Explore <em>open roles.</em></h2><p>Search and filter opportunities that match your goals.</p></div><span className="results-pill">{filtered.length} {filtered.length===1?"opening":"openings"}</span></div><div className="filter-panel"><div className="main-search"><Search size={19}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Job title, company, skill or keyword"/></div><div className="filter-row"><label><span>Category</span><select value={category} onChange={e=>setCategory(e.target.value)}>{CATEGORIES.map(x=><option key={x}>{x}</option>)}</select></label><label><span>Job type</span><select value={type} onChange={e=>setType(e.target.value)}>{TYPES.map(x=><option key={x}>{x}</option>)}</select></label><label><span>Location</span><input value={location} onChange={e=>setLocation(e.target.value)} placeholder="e.g. Remote, India"/></label><label><span>Experience</span><input value={experience} onChange={e=>setExperience(e.target.value)} placeholder="e.g. Fresher, 2 years"/></label><label><span>Sort by</span><select value={sort} onChange={e=>setSort(e.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="company">Company A–Z</option><option value="salary">Salary (text)</option></select></label></div><div className="filter-bottom"><label className="check-filter"><input type="checkbox" checked={featuredOnly} onChange={e=>setFeaturedOnly(e.target.checked)}/> Featured jobs only</label><button className="clear-filters" onClick={()=>{setSearch("");setCategory("All categories");setType("All job types");setLocation("");setExperience("");setSort("newest");setFeaturedOnly(false);}}>Clear all filters <X size={13}/></button></div></div><div className="job-grid">{shown.map(job=><JobCard key={job.id} job={job} saved={savedIds.includes(job.id)} onSave={onSave}/>)}</div>{!shown.length&&<div className="empty-state"><span><BriefcaseBusiness size={28}/></span><h3>No matching opportunities</h3><p>Try changing your keywords or filters. Check back for new listings.</p><button className="secondary-btn" onClick={()=>{setSearch("");setCategory("All categories");setType("All job types");setLocation("");setExperience("");setFeaturedOnly(false);}}>Reset filters</button></div>}{pages>1&&<div className="pagination"><button disabled={page===1} onClick={()=>setPage(p=>p-1)}><ArrowLeft size={15}/> Previous</button><span>Page <b>{page}</b> of {pages}</span><button disabled={page===pages} onClick={()=>setPage(p=>p+1)}>Next <ArrowRight size={15}/></button></div>}</section><section className="career-band" id="career-network"><div className="career-icon"><GraduationCap size={26}/></div><div><small>YOUR CAREER JOURNEY</small><h2>More than a job board.</h2><p>Explore projects, career insights and free tools across the ProjectDuniya ecosystem.</p></div><a href="https://projectduniya.com" target="_blank" rel="noreferrer">Explore ProjectDuniya <ArrowRight size={15}/></a></section></main></Shell>;
+  return <Shell dark={dark} toggleTheme={toggleTheme}>
+    <PromoHero jobsCount={jobs.length}/>
+    <main className="jobs-main">
+      <section className="jobs-intro">
+        <div><div className="section-overline">THE OPPORTUNITY BOARD</div><h2>Find your <em>next opportunity.</em></h2><p>Curated openings to help you take the next step in your career.</p></div>
+        <div className="jobs-intro-count"><b>{filtered.length.toLocaleString("en-IN")}</b><span>OPEN ROLES</span></div>
+      </section>
+      <section className="jobs-searchbar">
+        <div className="jobs-search-input"><Search size={19}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Job title, skill, company or keyword"/></div>
+        <div className="jobs-search-location"><MapPin size={18}/><input value={location} onChange={e=>setLocation(e.target.value)} placeholder="City or remote"/></div>
+        <button className="jobs-search-submit" onClick={()=>setPage(1)}>Search roles <ArrowRight size={16}/></button>
+      </section>
+      <div className="jobs-category-row"><span>POPULAR CATEGORIES</span>{["All categories","Software & IT","Engineering","Internship","Data & Analytics","Marketing","Design"].map(c=><button key={c} className={category===c?"active":""} onClick={()=>setCategory(c)}>{c==="All categories"?"All roles":c}</button>)}</div>
+      <section className="jobs-filter-toolbar">
+        <div className="jobs-filter-toolbar-top">
+          <div><SlidersHorizontal size={16}/><b>Filter opportunities</b></div>
+          <button onClick={()=>{setSearch("");setCategory("All categories");setType("All job types");setLocation("");setExperience("");setSort("newest");setFeaturedOnly(false);}}>Clear all filters <X size={14}/></button>
+        </div>
+        <div className="jobs-filter-controls">
+          <label><span>JOB TYPE</span><select value={type} onChange={e=>setType(e.target.value)}>{TYPES.map(x=><option key={x}>{x}</option>)}</select></label>
+          <label><span>EXPERIENCE</span><input value={experience} onChange={e=>setExperience(e.target.value)} placeholder="Any experience"/></label>
+          <label><span>SORT RESULTS</span><select value={sort} onChange={e=>setSort(e.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="company">Company A–Z</option><option value="salary">Salary (text)</option></select></label>
+          <label className="jobs-featured-toggle"><input type="checkbox" checked={featuredOnly} onChange={e=>setFeaturedOnly(e.target.checked)}/> Featured only</label>
+        </div>
+      </section>
+      <section className="jobs-results-section">
+        <div className="jobs-results-head">
+          <div><span className="jobs-results-eyebrow">MATCHING OPPORTUNITIES</span><h3>{filtered.length.toLocaleString("en-IN")} <span>jobs found</span></h3></div>
+          <span className="results-live"><i/> LIVE LISTINGS</span>
+        </div>
+        <div className="jobs-results-list">{shown.map(job=><JobCard key={job.id} job={job} saved={savedIds.includes(job.id)} onSave={onSave}/>)}</div>
+        {!shown.length&&<div className="jobs-empty"><span><Search size={24}/></span><h3>No matching roles yet</h3><p>Try a different keyword or clear your filters to see all available opportunities.</p><button onClick={()=>{setSearch("");setCategory("All categories");setType("All job types");setLocation("");setExperience("");setFeaturedOnly(false);}}>Clear search filters</button></div>}
+        {pages>1&&<div className="pagination"><button disabled={page===1} onClick={()=>setPage(p=>p-1)}><ArrowLeft size={15}/> Previous</button><span>Page <b>{page}</b> of {pages}</span><button disabled={page===pages} onClick={()=>setPage(p=>p+1)}>Next <ArrowRight size={15}/></button></div>}
+      </section>
+    </main>
+    <section className="career-bridge"><div><span>THE PROJECTDUNIYA ECOSYSTEM</span><h2>A job is one step.<br/><em>Your growth is the journey.</em></h2><p>Prepare for opportunities with practical learning, useful digital tools and resources built for students and professionals.</p><Link to="/career-resources">Explore career resources <ArrowRight size={16}/></Link></div><div className="bridge-index"><b>01</b><span>DISCOVER</span><b>02</b><span>LEARN</span><b>03</b><span>MOVE FORWARD</span></div></section>
+  </Shell>;
 }
 function SavedPage({jobs,savedIds,onSave,dark,toggleTheme}) {
   const saved=jobs.filter(j=>savedIds.includes(j.id));
   useSeo("Saved Jobs | ProjectDuniya Jobs","Your saved job opportunities on ProjectDuniya Jobs.",`${SITE}/saved`);
   return <Shell dark={dark} toggleTheme={toggleTheme}><main className="inner-page"><div className="eyebrow blue-eyebrow">YOUR SHORTLIST</div><h1>Saved <em>opportunities.</em></h1><p>Keep interesting roles in one place while you decide your next move.</p>{saved.length?<div className="job-grid">{saved.map(job=><JobCard key={job.id} job={job} saved onSave={onSave}/>)}</div>:<div className="empty-state"><span><Bookmark size={28}/></span><h3>No saved jobs yet</h3><p>Save opportunities from the job cards to find them here later on this device.</p><Link className="primary-btn" to="/">Explore jobs</Link></div>}</main></Shell>;
 }
+
+function CareerResources({dark,toggleTheme}) {
+  useSeo("Career Resources & ProjectDuniya Ecosystem | ProjectDuniya Jobs","Explore ProjectDuniya projects, career articles, free online tools and digital resources to support your learning and career journey.",`${SITE}/career-resources`,{"@context":"https://schema.org","@type":"CollectionPage","name":"ProjectDuniya Career Resources","url":`${SITE}/career-resources`});
+  const resources=[
+    {name:"ProjectDuniya",tag:"PROJECTS & STUDENT SUPPORT",copy:"Practical project ideas, development resources and academic support to help turn what you learn into something real.",url:"https://projectduniya.com",mark:"PD",meta:"01",action:"Explore projects"},
+    {name:"ProjectDuniya Blogs",tag:"CAREER KNOWLEDGE & TUTORIALS",copy:"Career guidance, interview preparation, programming tutorials and useful technology insights to keep learning.",url:"https://blogs.projectduniya.com",mark:"B",meta:"02",action:"Read articles"},
+    {name:"ToolsCenterHub",tag:"FREE ONLINE TOOLS",copy:"Simple, useful tools for documents, images, development and everyday productivity. Get things done faster.",url:"https://tools.projectduniya.com",mark:"T",meta:"03",action:"Use free tools"},
+    {name:"ProjectDuniya Store",tag:"DIGITAL PRODUCTS & RESOURCES",copy:"Discover ready-to-use digital products and project resources for your learning and development work.",url:"https://stores.projectduniya.com",mark:"S",meta:"04",action:"Visit the store"}
+  ];
+  return <Shell dark={dark} toggleTheme={toggleTheme}><main className="network-page">
+    <div className="network-topline"><Link to="/">ProjectDuniya Jobs</Link><span> / </span><span>Explore the network</span></div>
+    <section className="network-hero">
+      <div className="network-hero-copy"><div className="network-kicker"><span/> THE PROJECTDUNIYA NETWORK</div><h1>Everything you need<br/>to <em>move forward.</em></h1><p>One place to find opportunities. Four connected platforms to help you learn, build, prepare and grow.</p><Link to="/" className="network-hero-link">Find your next opportunity <ArrowRight size={16}/></Link></div>
+      <div className="network-hero-aside"><span>THE JOURNEY</span><div><b>01</b><strong>Discover</strong></div><div><b>02</b><strong>Learn</strong></div><div><b>03</b><strong>Build</strong></div><div><b>04</b><strong>Grow</strong></div><small>ALL PART OF PROJECTDUNIYA</small></div>
+      <div className="network-hero-index">PD<span> / </span>ECOSYSTEM</div>
+    </section>
+    <section className="network-platforms">
+      <div className="network-section-heading"><div><span>EXPLORE OUR PLATFORMS</span><h2>Choose what you need today.</h2></div><p>Four destinations. Different ways to make progress.</p></div>
+      <div className="network-platform-grid">{resources.map((r,i)=><a className={`network-platform network-platform-${i+1}`} key={r.url} href={r.url} target="_blank" rel="noopener noreferrer"><div className="network-platform-head"><span className="network-platform-mark">{r.mark}</span><span className="network-platform-no">{r.meta} / 04</span></div><div className="network-platform-body"><small>{r.tag}</small><h3>{r.name}</h3><p>{r.copy}</p></div><div className="network-platform-foot"><b>{r.action}</b><span><ArrowUpRight size={18}/></span></div></a>)}</div>
+    </section>
+    <section className="network-bottom"><div><span>YOUR CAREER STARTS WITH A NEXT STEP</span><h2>Ready to explore opportunities?</h2><p>Head back to ProjectDuniya Jobs to discover current jobs, internships and fresher openings.</p></div><Link to="/">Browse jobs <ArrowRight size={16}/></Link></section>
+  </main></Shell>;
+}
 function JobDetail({jobs,loaded,savedIds,onSave,dark,toggleTheme}) {
   const {id}=useParams();const job=jobs.find(j=>j.id===id);
-  useSeo(job?`${job.title} at ${job.company} | ProjectDuniya Jobs`:"Job opportunity | ProjectDuniya Jobs",job?`${job.title} at ${job.company}. ${job.location||"India"} ${job.type||"job"}. View details and apply.`:"Explore jobs and internships on ProjectDuniya Jobs.",job?getShareUrl(job):SITE,job?{"@context":"https://schema.org","@type":"JobPosting","title":job.title,"description":job.description,"datePosted":job.createdAt?.toDate?.().toISOString(),"validThrough":parseDeadline(job.deadline)?.toISOString(),"employmentType":job.type,"hiringOrganization":{"@type":"Organization","name":job.company},"jobLocationType":job.remote?"TELECOMMUTE":undefined,"applicantLocationRequirements":{"@type":"Country","name":"India"}}:null);
+  useSeo(job?`${job.title} at ${job.company} | ProjectDuniya Jobs`:"Job opportunity | ProjectDuniya Jobs",job?`${job.title} at ${job.company}. ${job.location||"India"} ${job.type||"job"}. View details and apply.`:"Explore jobs and internships on ProjectDuniya Jobs.",job?getShareUrl(job):SITE,job?{"@context":"https://schema.org","@type":"JobPosting","title":job.title,"description":job.description,"datePosted":job.createdAt?.toDate?.().toISOString()||undefined,"validThrough":parseDeadline(job.deadline)?.toISOString()||undefined,"employmentType":job.type==="Full-time"?"FULL_TIME":job.type==="Part-time"?"PART_TIME":job.type==="Internship"?"INTERN":"CONTRACTOR","hiringOrganization":{"@type":"Organization","name":job.company,"sameAs":job.companyUrl||undefined,"logo":job.logoUrl||undefined},"identifier":{"@type":"PropertyValue","name":"ProjectDuniya Jobs","value":job.id},"jobLocation":job.remote?undefined:{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":job.location||undefined,"addressCountry":"IN"}},"jobLocationType":job.remote?"TELECOMMUTE":undefined,"applicantLocationRequirements":job.remote?{"@type":"Country","name":"India"}:undefined,"directApply":false}:null);
   if(!job&&!loaded)return <Shell dark={dark} toggleTheme={toggleTheme}><main className="inner-page"><div className="loading">Loading opportunity…</div></main></Shell>;
   if(!job)return <Shell dark={dark} toggleTheme={toggleTheme}><main className="inner-page"><div className="empty-state"><h2>Opportunity not found</h2><p>This job may have closed or been removed.</p><Link to="/" className="primary-btn">Browse jobs</Link></div></main></Shell>;
   const share=()=>{const url=getShareUrl(job);window.open(`https://wa.me/?text=${encodeURIComponent(`${job.title} at ${job.company} — ${url}`)}`,"_blank","noopener,noreferrer");};
-  return <Shell dark={dark} toggleTheme={toggleTheme}><main className="detail-page"><Link to="/" className="back-link"><ArrowLeft size={15}/> Back to jobs</Link><article className="detail-layout"><div className="detail-main"><div className="detail-labels">{job.featured&&<span className="featured-badge"><Star size={12} fill="currentColor"/> Featured</span>}<span className="category-badge">{job.category||"Other"}</span>{job.status==="closed"&&<span className="closed-badge">Closed</span>}</div><h1>{job.title}</h1><h3>{job.company}</h3><div className="detail-meta"><span><MapPin size={15}/>{job.location||"Location not specified"}</span><span><Clock3 size={15}/>{job.type||"Full-time"}</span><span><CalendarDays size={15}/>Posted {dateLabel(job.createdAt)}</span></div><div className="detail-facts"><div><small>Salary / stipend</small><b>{job.salary||"Not disclosed"}</b></div><div><small>Experience</small><b>{job.experience||job.eligibility||"Not specified"}</b></div><div><small>Apply by</small><b>{job.deadline||"As soon as possible"}</b></div></div><h2>About this opportunity</h2><p className="detail-description">{job.description}</p>{job.skills&&<><h2>Skills</h2><div className="skill-tags">{job.skills.split(",").map(s=><span key={s}>{s.trim()}</span>)}</div></>}</div><aside className="apply-panel"><div className="apply-panel-top"><span className="apply-icon"><BriefcaseBusiness/></span><b>Interested in this role?</b><p>Review the details and apply directly through the employer.</p></div><a className="primary-btn apply-wide" href={job.applyUrl} target="_blank" rel="noreferrer" onClick={e=>{if(!isOpen(job)){e.preventDefault();alert("This job is closed or its application deadline has passed.");}}}>Apply now <ExternalLink size={16}/></a><button className="secondary-btn apply-wide" onClick={()=>onSave(job.id)}>{savedIds.includes(job.id)?<BookmarkCheck size={16}/>:<Bookmark size={16}/>} {savedIds.includes(job.id)?"Saved":"Save job"}</button><button className="secondary-btn apply-wide" onClick={share}><Share2 size={16}/> Share on WhatsApp</button><div className="apply-note"><ShieldCheck size={15}/> Apply links open on the employer's website. Verify details before sharing personal information.</div></aside></article></main></Shell>;
+  return <Shell dark={dark} toggleTheme={toggleTheme}><main className="detail-page"><Link to="/" className="back-link"><ArrowLeft size={15}/> Back to jobs</Link><article className="detail-layout"><div className="detail-main"><div className="detail-labels">{job.featured&&<span className="featured-badge"><Star size={12} fill="currentColor"/> Featured</span>}<span className="category-badge">{job.category||"Other"}</span>{job.status==="closed"&&<span className="closed-badge">Closed</span>}</div><h1>{job.title}</h1><h3>{job.company}</h3><div className="detail-meta"><span><MapPin size={15}/>{job.location||"Location not specified"}</span><span><Clock3 size={15}/>{job.type||"Full-time"}</span><span><CalendarDays size={15}/>Posted {dateLabel(job.createdAt)}</span></div><div className="detail-facts"><div><small>Salary / stipend</small><b>{job.salary||"Not disclosed"}</b></div><div><small>Experience</small><b>{job.experience||job.eligibility||"Not specified"}</b></div><div><small>Apply by</small><b>{job.deadline||"As soon as possible"}</b></div></div><h2>About this opportunity</h2><div className="detail-description">{job.description}</div>{job.skills&&<><h2>Skills</h2><div className="skill-tags">{job.skills.split(",").map(s=><span key={s}>{s.trim()}</span>)}</div></>}</div><aside className="apply-panel"><div className="apply-panel-top"><span className="apply-icon"><BriefcaseBusiness/></span><b>Interested in this role?</b><p>Review the details and apply directly through the employer.</p></div><a className="primary-btn apply-wide" href={job.applyUrl} target="_blank" rel="noreferrer" onClick={e=>{if(!isOpen(job)){e.preventDefault();alert("This job is closed or its application deadline has passed.");}}}>Apply now <ExternalLink size={16}/></a><button className="secondary-btn apply-wide" onClick={()=>onSave(job.id)}>{savedIds.includes(job.id)?<BookmarkCheck size={16}/>:<Bookmark size={16}/>} {savedIds.includes(job.id)?"Saved":"Save job"}</button><button className="secondary-btn apply-wide" onClick={share}><Share2 size={16}/> Share on WhatsApp</button><div className="apply-note"><ShieldCheck size={15}/> Apply links open on the employer's website. Verify details before sharing personal information.</div></aside></article></main></Shell>;
 }
 
 function AdminLogin({dark,toggleTheme}) {
@@ -231,6 +365,6 @@ function App() {
   useEffect(()=>localStorage.setItem("pd-saved-jobs",JSON.stringify(savedIds)),[savedIds]);
   const onSave=id=>setSavedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const common={dark,toggleTheme};
-  return <Routes><Route path="/" element={<Home jobs={jobs} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/saved" element={<SavedPage jobs={jobs} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/job/:id" element={<JobDetail jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/login-admin" element={<AdminLogin {...common}/>}/><Route path="/dashboard" element={<AdminDashboard {...common}/>}/><Route path="/admin" element={<Navigate to="/login-admin" replace/>}/><Route path="*" element={<Shell {...common}><main className="inner-page"><div className="empty-state"><h2>Page not found</h2><Link className="primary-btn" to="/">Back to jobs</Link></div></main></Shell>}/></Routes>;
+  return <Routes><Route path="/" element={<Home jobs={jobs} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/jobs" element={<Home jobs={jobs} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/career-resources" element={<CareerResources {...common}/>}/><Route path="/saved" element={<SavedPage jobs={jobs} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/jobs/:slug/:id" element={<JobDetail jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/job/:id" element={<JobDetail jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/login-admin" element={<AdminLogin {...common}/>}/><Route path="/dashboard" element={<AdminDashboard {...common}/>}/><Route path="/admin" element={<Navigate to="/login-admin" replace/>}/><Route path="/openings" element={<Navigate to="/jobs" replace/>}/><Route path="/career-network" element={<Navigate to="/career-resources" replace/>}/><Route path="*" element={<Shell {...common}><main className="inner-page"><div className="empty-state"><h2>Page not found</h2><Link className="primary-btn" to="/">Back to jobs</Link></div></main></Shell>}/></Routes>;
 }
 export default App;
