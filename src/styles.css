@@ -1027,3 +1027,22 @@ body{font-size:14px;line-height:1.55;background:var(--bg)}
 .row-selected{background:var(--surface-2)}
 .expired-tag{margin-left:8px;padding:2px 7px;border-radius:20px;background:#ffeded;color:#b94a4a;font-style:normal;font-size:10px;font-weight:800}
 .status-scheduled{background:#e8f0ff;color:#2f5fc0}
+
+/* ===== Round 3 ===== */
+.detail-description.rich{white-space:normal}.detail-description.rich p{margin:0 0 12px}.detail-description.rich h3{margin:20px 0 8px;font:800 15px Manrope;color:var(--text)}.detail-description.rich ul{margin:0 0 14px 20px;padding:0}.detail-description.rich li{margin-bottom:5px}.detail-description.rich strong{color:var(--text)}
+.days-left{display:block;margin-top:4px;font-style:normal;font-size:11px;font-weight:800;color:#17783f}.days-left.urgent{color:#b25a06}
+.mobile-apply-bar{display:none}
+@media(max-width:900px){.mobile-apply-bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -6px 20px #0000001a}.mobile-apply-bar div{min-width:0}.mobile-apply-bar b,.mobile-apply-bar small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mobile-apply-bar b{font-size:13px}.mobile-apply-bar small{font-size:11px;color:var(--muted)}.mobile-apply-bar .primary-btn{flex-shrink:0;padding:10px 18px}.detail-page{padding-bottom:84px}}
+.job-skeleton{border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--surface);display:grid;gap:12px}
+.job-skeleton i{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--surface-2) 25%,var(--line) 37%,var(--surface-2) 63%);background-size:400% 100%;animation:pd-shimmer 1.4s ease infinite}
+.job-skeleton i:nth-child(1){width:40%;height:34px}.job-skeleton i:nth-child(2){width:75%}.job-skeleton i:nth-child(3){width:55%}.job-skeleton i:nth-child(4){width:90%;height:48px}
+@keyframes pd-shimmer{0%{background-position:100% 50%}100%{background-position:0 50%}}
+.page-numbers{display:flex;align-items:center;gap:6px}.page-num-wrap{display:inline-flex;align-items:center;gap:6px}.page-gap{color:var(--muted)}
+.pagination .page-numbers button{min-width:38px;justify-content:center;padding:9px 10px}.pagination .page-numbers button.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.field-hint{font-size:11px;font-weight:600;color:var(--muted)}
+.desc-tools{display:flex;align-items:center;gap:12px}
+.desc-preview{padding:16px 18px;border:1px dashed var(--line);border-radius:10px;background:var(--surface)}
+.draft-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px;padding:10px 14px;border-radius:10px;background:#fff6e0;color:#8c641d;font-size:13px}
+.draft-banner button{border:1px solid currentColor;background:none;color:inherit;padding:5px 10px;border-radius:7px;font-weight:700;cursor:pointer}
+[data-theme="dark"] .draft-banner{background:#3d2f14;color:#f4cf82}
+@media(max-width:650px){.pagination{gap:8px;flex-wrap:wrap}.pagination .page-numbers{order:3;width:100%;justify-content:center}}
