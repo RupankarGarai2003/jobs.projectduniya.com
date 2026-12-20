@@ -1046,3 +1046,5 @@ body{font-size:14px;line-height:1.55;background:var(--bg)}
 .draft-banner button{border:1px solid currentColor;background:none;color:inherit;padding:5px 10px;border-radius:7px;font-weight:700;cursor:pointer}
 [data-theme="dark"] .draft-banner{background:#3d2f14;color:#f4cf82}
 @media(max-width:650px){.pagination{gap:8px;flex-wrap:wrap}.pagination .page-numbers{order:3;width:100%;justify-content:center}}
+
+.eligibility-box{padding:16px 18px;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px;background:var(--surface-2)}
