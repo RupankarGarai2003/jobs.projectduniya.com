@@ -9,11 +9,13 @@ service cloud.firestore {
 
     match /jobs/{jobId} {
       // Public visitors can read published listings only. Admins can manage every status.
-      allow read: if isAdmin() || resource.data.status == "published";
+      allow read: if isAdmin()
+        || resource.data.status == "published"
+        || (resource.data.status == "scheduled" && resource.data.publishAt <= request.time);
       allow create: if isAdmin()
-        && request.resource.data.status in ["draft", "published", "closed"];
+        && request.resource.data.status in ["draft", "published", "scheduled", "closed"];
       allow update: if isAdmin()
-        && request.resource.data.status in ["draft", "published", "closed"];
+        && request.resource.data.status in ["draft", "published", "scheduled", "closed"];
       allow delete: if isAdmin();
     }
 
