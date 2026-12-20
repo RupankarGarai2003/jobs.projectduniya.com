@@ -7,6 +7,15 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == "admin";
     }
 
+    // Public visitors may only add +1 to the view / apply counters of a published job.
+    function onlyCounterBump() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return resource.data.status == "published"
+        && changed.hasOnly(["views", "applyClicks"])
+        && (!("views" in changed) || request.resource.data.views == resource.data.get("views", 0) + 1)
+        && (!("applyClicks" in changed) || request.resource.data.applyClicks == resource.data.get("applyClicks", 0) + 1);
+    }
+
     match /jobs/{jobId} {
       // Public visitors can read published listings only. Admins can manage every status.
       allow read: if isAdmin()
@@ -14,8 +23,9 @@ service cloud.firestore {
         || (resource.data.status == "scheduled" && resource.data.publishAt <= request.time);
       allow create: if isAdmin()
         && request.resource.data.status in ["draft", "published", "scheduled", "closed"];
-      allow update: if isAdmin()
-        && request.resource.data.status in ["draft", "published", "scheduled", "closed"];
+      allow update: if (isAdmin()
+        && request.resource.data.status in ["draft", "published", "scheduled", "closed"])
+        || onlyCounterBump();
       allow delete: if isAdmin();
     }
 
