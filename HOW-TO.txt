@@ -1,0 +1,15 @@
+Offer popup - safe install (tested: typecheck, lint, production build, home + faq pages verified)
+
+Changes exactly 3 files:
+  NEW   src/components/OfferPopup.tsx
+  EDIT  src/app/layout.tsx   (+2 lines: the import and <OfferPopup /> after <WhatsAppFloat />)
+  EDIT  src/lib/site.ts      (+ the "offer" block after "promo")
+
+Use a BRANCH, never push straight to main:
+  1. GitHub: create branch "offer-popup" from main.
+  2. Add the 3 changes on that branch (patch: git apply offer.patch, or copy the files).
+  3. Open the Vercel preview URL for that branch. Check the home page, then add ?offer=preview to see the popup.
+  4. Merge the pull request into main only when the preview home page is correct.
+  5. In Vercel, re-enable auto-assigning custom domains (or Promote the new deployment) - it was paused by the rollback.
+
+Do NOT upload tsconfig.tsbuildinfo, next-env.d.ts, node_modules or .next.

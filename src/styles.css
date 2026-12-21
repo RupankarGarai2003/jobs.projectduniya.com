@@ -1048,3 +1048,15 @@ body{font-size:14px;line-height:1.55;background:var(--bg)}
 @media(max-width:650px){.pagination{gap:8px;flex-wrap:wrap}.pagination .page-numbers{order:3;width:100%;justify-content:center}}
 
 .eligibility-box{padding:16px 18px;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px;background:var(--surface-2)}
+
+/* ===== Job import ===== */
+.import-panel{margin-bottom:22px}
+.import-help{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.6}.import-help code{padding:1px 6px;border-radius:5px;background:var(--surface-2);font-size:12px}
+.import-actions{display:flex;flex-wrap:wrap;gap:10px}.import-file{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.import-paste{display:grid;gap:10px;margin-top:12px}.import-paste textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}.import-paste .primary-btn{justify-self:start}
+.import-warnings{margin:14px 0 0;padding:12px 16px 12px 30px;border-radius:10px;background:#fff6e0;color:#8c641d;font-size:12.5px;line-height:1.6}
+[data-theme="dark"] .import-warnings{background:#3d2f14;color:#f4cf82}
+.import-queue{margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.import-queue-head,.import-queue-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px}
+.import-queue-head{background:var(--surface-2)}.import-queue-row{border-top:1px solid var(--line)}
+.import-queue-row span b,.import-queue-row span small{display:block}.import-queue-row small{color:var(--muted);font-size:12px}
