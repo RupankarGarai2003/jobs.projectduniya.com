@@ -14,6 +14,10 @@ import {
   CalendarDays, Clock, Copy, Download, Upload, Flag, Link2, Globe2, LayoutDashboard, ListFilter, CircleCheck, CircleX, ArrowUpRight, Send
 } from "lucide-react";
 import { auth, db } from "./firebase";
+import JobsOffer from "./JobsOffer.jsx";
+import { trackApply, trackView } from "./tracking.js";
+
+const Analytics = lazy(() => import("./Analytics.jsx"));
 
 const SITE = "https://jobs.projectduniya.com";
 const PROMOS = [
@@ -504,6 +508,6 @@ function App() {
   useEffect(()=>localStorage.setItem("pd-saved-jobs",JSON.stringify(savedIds)),[savedIds]);
   const onSave=id=>setSavedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const common={dark,toggleTheme};
-  return <><ScrollToTop/><Routes><Route path="/" element={<Home jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/jobs" element={<Home jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/career-resources" element={<CareerResources {...common}/>}/><Route path="/saved" element={<SavedPage jobs={jobs} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/jobs/:slug/:id" element={<JobDetail jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/job/:id" element={<JobDetail jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/login-admin" element={<AdminLogin {...common}/>}/><Route path="/dashboard" element={<AdminDashboard {...common}/>}/><Route path="/admin" element={<Navigate to="/login-admin" replace/>}/><Route path="/openings" element={<Navigate to="/jobs" replace/>}/><Route path="/career-network" element={<Navigate to="/career-resources" replace/>}/><Route path="*" element={<Shell {...common}><main className="inner-page"><div className="empty-state"><h2>Page not found</h2><Link className="primary-btn" to="/">Back to jobs</Link></div></main></Shell>}/></Routes></>;
+  return <><ScrollToTop/><JobsOffer/><Routes><Route path="/" element={<Home jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/jobs" element={<Home jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/career-resources" element={<CareerResources {...common}/>}/><Route path="/saved" element={<SavedPage jobs={jobs} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/jobs/:slug/:id" element={<JobDetail jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/job/:id" element={<JobDetail jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/login-admin" element={<AdminLogin {...common}/>}/><Route path="/dashboard" element={<AdminDashboard {...common}/>}/><Route path="/dashboard/analytics" element={<Suspense fallback={<div className="loading">Loading analytics…</div>}><Analytics Shell={Shell} {...common}/></Suspense>}/><Route path="/admin" element={<Navigate to="/login-admin" replace/>}/><Route path="/openings" element={<Navigate to="/jobs" replace/>}/><Route path="/career-network" element={<Navigate to="/career-resources" replace/>}/><Route path="*" element={<Shell {...common}><main className="inner-page"><div className="empty-state"><h2>Page not found</h2><Link className="primary-btn" to="/">Back to jobs</Link></div></main></Shell>}/></Routes></>;
 }
 export default App;
