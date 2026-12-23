@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { parseJobText, JOB_IMPORT_TEMPLATE } from "./jobImport.js";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import {
   addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, orderBy,
-  increment, query, serverTimestamp, Timestamp, updateDoc, where, writeBatch
+  query, serverTimestamp, Timestamp, updateDoc, where, writeBatch
 } from "firebase/firestore";
 import {
   ArrowDownUp, ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, BriefcaseBusiness,
@@ -14,6 +14,10 @@ import {
   CalendarDays, Clock, Copy, Download, Upload, Flag, Link2, Globe2, LayoutDashboard, ListFilter, CircleCheck, CircleX, ArrowUpRight, Send
 } from "lucide-react";
 import { auth, db } from "./firebase";
+import JobsOffer from "./JobsOffer.jsx";
+import { trackApply, trackView } from "./tracking.js";
+
+const Analytics = lazy(() => import("./Analytics.jsx"));
 
 const SITE = "https://jobs.projectduniya.com";
 const PROMOS = [
@@ -67,12 +71,6 @@ const isNew = job => { const d = daysSince(job.createdAt); return d != null && d
 const isExpired = job => { const d = parseDeadline(job.deadline); return !!d && d < new Date(); };
 const closingSoon = job => { const d = parseDeadline(job.deadline); if (!d) return false; const left = (d-Date.now())/86400000; return left >= 0 && left <= 7; };
 const deadlineValue = job => parseDeadline(job.deadline)?.getTime() ?? 8.64e15;
-// Counts one view / apply click per browser session. Firestore rules only allow +1 on these two fields.
-const bumpCounter = (id, field) => {
-  const key = `pd-${field}-${id}`;
-  try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch {}
-  updateDoc(doc(db,"jobs",id), { [field]: increment(1) }).catch(()=>{});
-};
 const csvCell = v => `"${String(v ?? "").replace(/"/g,'""')}"`;
 
 const daysLeftLabel = job => {
@@ -327,11 +325,11 @@ function CareerResources({dark,toggleTheme}) {
 function JobDetail({jobs,loaded,savedIds,onSave,dark,toggleTheme}) {
   const {id}=useParams();const job=jobs.find(j=>j.id===id);
   useSeo(job?`${job.title} at ${job.company} | ProjectDuniya Jobs`:"Job opportunity | ProjectDuniya Jobs",job?`${job.title} at ${job.company}. ${job.location||"India"} ${job.type||"job"}. View details and apply.`:"Explore jobs and internships on ProjectDuniya Jobs.",job?getShareUrl(job):SITE,job?{"@context":"https://schema.org","@type":"JobPosting","title":job.title,"description":job.description,"datePosted":job.createdAt?.toDate?.().toISOString()||undefined,"validThrough":parseDeadline(job.deadline)?.toISOString()||undefined,"employmentType":job.type==="Full-time"?"FULL_TIME":job.type==="Part-time"?"PART_TIME":job.type==="Internship"?"INTERN":"CONTRACTOR","hiringOrganization":{"@type":"Organization","name":job.company,"sameAs":job.companyUrl||undefined,"logo":job.logoUrl||undefined},"identifier":{"@type":"PropertyValue","name":"ProjectDuniya Jobs","value":job.id},"jobLocation":job.remote?undefined:{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":job.location||undefined,"addressCountry":"IN"}},"jobLocationType":job.remote?"TELECOMMUTE":undefined,"applicantLocationRequirements":job.remote?{"@type":"Country","name":"India"}:undefined,"directApply":false}:null);
-  useEffect(()=>{if(job?.id)bumpCounter(job.id,"views");},[job?.id]);
+  useEffect(()=>{if(job?.id)return trackView(job.id);},[job?.id]);
   if(!job&&!loaded)return <Shell dark={dark} toggleTheme={toggleTheme}><main className="inner-page"><div className="loading">Loading opportunity…</div></main></Shell>;
   if(!job)return <Shell dark={dark} toggleTheme={toggleTheme}><main className="inner-page"><div className="empty-state"><h2>Opportunity not found</h2><p>This job may have closed or been removed.</p><Link to="/" className="primary-btn">Browse jobs</Link></div></main></Shell>;
   const jobUrl=getShareUrl(job);const shareText=encodeURIComponent(`${job.title} at ${job.company}`);
-  const applyClick=e=>{if(!isOpen(job)){e.preventDefault();alert("This job is closed or its application deadline has passed.");}else bumpCounter(job.id,"applyClicks");};
+  const applyClick=e=>{if(!isOpen(job)){e.preventDefault();alert("This job is closed or its application deadline has passed.");}else trackApply(job.id);};
   const copyLink=async()=>{try{await navigator.clipboard.writeText(jobUrl);alert("Job link copied.");}catch{prompt("Copy this link:",jobUrl);}};
   const report=()=>window.open(`https://wa.me/918391808784?text=${encodeURIComponent(`Report a job: ${job.title} at ${job.company} — ${jobUrl}\nReason: `)}`,"_blank","noopener,noreferrer");
   const similar=[...jobs.filter(j=>j.id!==job.id&&!isExpired(j)&&j.category===job.category),...jobs.filter(j=>j.id!==job.id&&!isExpired(j)&&j.category!==job.category&&j.type===job.type)].slice(0,3);
@@ -488,7 +486,7 @@ if(form.status==="scheduled"){const when=new Date(form.publishAt);if(!form.publi
   const q=search.trim().toLowerCase();const filtered=jobs.filter(j=>(filter==="all"||j.status===filter)&&(!q||[j.title,j.company,j.category,j.location].join(" ").toLowerCase().includes(q))).sort((a,b)=>sortBy==="views"?(b.views||0)-(a.views||0):sortBy==="applies"?(b.applyClicks||0)-(a.applyClicks||0):sortBy==="title"?String(a.title).localeCompare(String(b.title)):sortBy==="oldest"?dateValue(a.createdAt)-dateValue(b.createdAt):dateValue(b.createdAt)-dateValue(a.createdAt));
   const adminPages=Math.max(1,Math.ceil(filtered.length/pageSize));const currentPage=Math.min(adminPage,adminPages);const pageRows=filtered.slice((currentPage-1)*pageSize,currentPage*pageSize);
   const stats=[["Total jobs",jobs.length,BriefcaseBusiness],["Published",jobs.filter(j=>j.status==="published").length,CircleCheck],["Scheduled",jobs.filter(j=>j.status==="scheduled").length,Clock],["Drafts",jobs.filter(j=>j.status==="draft").length,Edit3],["Featured",jobs.filter(j=>j.featured).length,Star],["Total views",jobs.reduce((n,j)=>n+(j.views||0),0).toLocaleString("en-IN"),Eye],["Apply clicks",jobs.reduce((n,j)=>n+(j.applyClicks||0),0).toLocaleString("en-IN"),ExternalLink]];
-  return <Shell dark={dark} toggleTheme={toggleTheme}><main className="dashboard-page"><div className="dashboard-top"><div><div className="eyebrow blue-eyebrow">PROJECTDUNIYA CONTROL ROOM</div><h1>Jobs <em>dashboard.</em></h1><p>Manage listings, publishing status and featured opportunities.</p></div><button className="secondary-btn" onClick={async()=>{await signOut(auth);navigate("/login-admin");}}><LogOut size={15}/> Sign out</button></div><div className="stats-grid">{stats.map(([label,value,Icon])=><div className="stat-card" key={label}><span><Icon size={17}/></span><small>{label}</small><b>{value}</b></div>)}</div>{error&&<div className="form-error dashboard-alert">{error}</div>}{message&&<div className="form-success dashboard-alert">{message}</div>}<section className="admin-panel import-panel"><div className="panel-heading"><div><small>SAVE TIME</small><h2>Import job from a .txt file</h2></div><button className="secondary-btn" onClick={downloadTemplate}><Download size={15}/> Download template</button></div>
+  return <Shell dark={dark} toggleTheme={toggleTheme}><main className="dashboard-page"><div className="dashboard-top"><div><div className="eyebrow blue-eyebrow">PROJECTDUNIYA CONTROL ROOM</div><h1>Jobs <em>dashboard.</em></h1><p>Manage listings, publishing status and featured opportunities.</p></div><div style={{display:"flex",gap:10,flexWrap:"wrap"}}><Link className="secondary-btn" to="/dashboard/analytics">My analytics</Link><button className="secondary-btn" onClick={async()=>{await signOut(auth);navigate("/login-admin");}}><LogOut size={15}/> Sign out</button></div></div><div className="stats-grid">{stats.map(([label,value,Icon])=><div className="stat-card" key={label}><span><Icon size={17}/></span><small>{label}</small><b>{value}</b></div>)}</div>{error&&<div className="form-error dashboard-alert">{error}</div>}{message&&<div className="form-success dashboard-alert">{message}</div>}<section className="admin-panel import-panel"><div className="panel-heading"><div><small>SAVE TIME</small><h2>Import job from a .txt file</h2></div><button className="secondary-btn" onClick={downloadTemplate}><Download size={15}/> Download template</button></div>
 <p className="import-help">Fill the template, upload it, and every field in the form below is filled in for you. Nothing is posted until you press Save. Put several jobs in one file by separating them with a line containing <code>---</code>.</p>
 <div className="import-actions"><label className="primary-btn import-file"><Upload size={15}/> Choose .txt file<input type="file" accept=".txt,text/plain" hidden onChange={onImportFile}/></label><button type="button" className="secondary-btn" onClick={()=>setImportPaste(v=>!v)}>{importPaste?"Hide paste box":"Paste text instead"}</button></div>
 {importPaste&&<div className="import-paste"><textarea rows="8" value={importText} onChange={e=>setImportText(e.target.value)} placeholder={"Title: …\nCompany: …\nDescription:\n…"}/><button type="button" className="primary-btn" disabled={!importText.trim()} onClick={()=>runImport(importText)}>Fill the form</button></div>}
@@ -510,6 +508,6 @@ function App() {
   useEffect(()=>localStorage.setItem("pd-saved-jobs",JSON.stringify(savedIds)),[savedIds]);
   const onSave=id=>setSavedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const common={dark,toggleTheme};
-  return <><ScrollToTop/><Routes><Route path="/" element={<Home jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/jobs" element={<Home jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/career-resources" element={<CareerResources {...common}/>}/><Route path="/saved" element={<SavedPage jobs={jobs} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/jobs/:slug/:id" element={<JobDetail jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/job/:id" element={<JobDetail jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/login-admin" element={<AdminLogin {...common}/>}/><Route path="/dashboard" element={<AdminDashboard {...common}/>}/><Route path="/admin" element={<Navigate to="/login-admin" replace/>}/><Route path="/openings" element={<Navigate to="/jobs" replace/>}/><Route path="/career-network" element={<Navigate to="/career-resources" replace/>}/><Route path="*" element={<Shell {...common}><main className="inner-page"><div className="empty-state"><h2>Page not found</h2><Link className="primary-btn" to="/">Back to jobs</Link></div></main></Shell>}/></Routes></>;
+  return <><ScrollToTop/><JobsOffer/><Routes><Route path="/" element={<Home jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/jobs" element={<Home jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/career-resources" element={<CareerResources {...common}/>}/><Route path="/saved" element={<SavedPage jobs={jobs} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/jobs/:slug/:id" element={<JobDetail jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/job/:id" element={<JobDetail jobs={jobs} loaded={loaded} savedIds={savedIds} onSave={onSave} {...common}/>}/><Route path="/login-admin" element={<AdminLogin {...common}/>}/><Route path="/dashboard" element={<AdminDashboard {...common}/>}/><Route path="/dashboard/analytics" element={<Suspense fallback={<div className="loading">Loading analytics…</div>}><Analytics Shell={Shell} {...common}/></Suspense>}/><Route path="/admin" element={<Navigate to="/login-admin" replace/>}/><Route path="/openings" element={<Navigate to="/jobs" replace/>}/><Route path="/career-network" element={<Navigate to="/career-resources" replace/>}/><Route path="*" element={<Shell {...common}><main className="inner-page"><div className="empty-state"><h2>Page not found</h2><Link className="primary-btn" to="/">Back to jobs</Link></div></main></Shell>}/></Routes></>;
 }
 export default App;

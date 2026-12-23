@@ -1,0 +1,27 @@
+.an h2{font-size:16px;margin:0 0 12px}
+.an-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;min-width:0}
+.an-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:14px}
+.an-filters label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.an select,.an input{padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
+.an-filters input{flex:1;min-width:200px}
+.an-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:12px}
+.an-period{grid-template-columns:repeat(3,1fr)}
+.an-kpi{margin:0;text-align:center}
+.an-kpi b{display:block;font-size:28px;color:var(--blue)}
+.an-kpi span,.an-note{font-size:12px;color:var(--muted)}
+.an-scroll{overflow-x:auto}
+.an-tall{max-height:420px;overflow:auto}
+.an table{width:100%;border-collapse:collapse;font-size:12px;text-align:left}
+.an th,.an td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.an td small{display:block;color:var(--muted)}
+.an-chart{display:flex;gap:3px;height:220px}
+.an-col{flex:1;display:flex;flex-direction:column;min-width:0}
+.an-bar-area{flex:1;display:flex;align-items:flex-end;border-bottom:1px solid var(--line)}
+.an-bar-area i{display:block;width:100%;background:var(--blue);border-radius:3px 3px 0 0}
+.an-col small{height:20px;font-size:10px;white-space:nowrap;color:var(--muted)}
+.an-pager{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;font-size:12px}
+.an-three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.an-split{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:12px;margin-bottom:10px}
+.an-split span{overflow-wrap:anywhere}
+.an-split i{grid-column:1/-1;height:5px;background:var(--blue);border-radius:4px}
+@media(max-width:850px){.an-grid{grid-template-columns:repeat(2,1fr)}.an-three{grid-template-columns:1fr}.an-period{grid-template-columns:repeat(3,1fr)}}

@@ -29,6 +29,36 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Analytics events: visitors may create them, only admins may read or delete them.
+    function validEvent() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(["jobId", "ts", "country", "city", "device", "referrer", "seconds"])
+        && d.keys().hasAll(["jobId", "ts", "country", "city", "device", "referrer", "seconds"])
+        && d.jobId is string && d.jobId.size() <= 40
+        && d.ts == request.time
+        && d.country is string && d.country.size() <= 2
+        && d.city is string && d.city.size() <= 80
+        && d.device in ["Desktop", "Mobile", "Tablet"]
+        && d.referrer is string && d.referrer.size() <= 100
+        && d.seconds == 0
+        && get(/databases/$(database)/documents/jobs/$(d.jobId)).data.status in ["published", "scheduled"];
+    }
+
+    match /jobViews/{eventId} {
+      allow read, delete: if isAdmin();
+      allow create: if validEvent();
+      // Time on page can only grow, up to one hour.
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(["seconds"])
+        && request.resource.data.seconds is int
+        && request.resource.data.seconds > resource.data.seconds
+        && request.resource.data.seconds <= 3600;
+    }
+
+    match /jobApplies/{eventId} {
+      allow read, delete: if isAdmin();
+      allow create: if validEvent();
+    }
+
     // Admin membership is provisioned manually in Firebase Console.
     // No client-side account can grant itself admin privileges.
     match /admins/{uid} {
