@@ -1060,3 +1060,12 @@ body{font-size:14px;line-height:1.55;background:var(--bg)}
 .import-queue-head,.import-queue-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px}
 .import-queue-head{background:var(--surface-2)}.import-queue-row{border-top:1px solid var(--line)}
 .import-queue-row span b,.import-queue-row span small{display:block}.import-queue-row small{color:var(--muted);font-size:12px}
+
+
+/* Admin dashboard action links */
+.dashboard-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
